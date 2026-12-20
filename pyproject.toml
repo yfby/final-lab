@@ -1,0 +1,29 @@
+[project]
+name = "final-lab"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "yfby", email = "harveykyleybanez@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pyside6>=6.12.1",
+]
+
+[project.scripts]
+final-lab = "final_lab:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
