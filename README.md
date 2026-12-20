@@ -102,9 +102,14 @@ The BST implementation (`bst.py`) includes:
 
 ## Screenshots
 
-Add screenshots to the `screenshots/` folder and reference them here.
+### Start Screen
+![Start screen](screenshots/start-screen.png)
 
-- [ ] Start screen (`screenshots/start-screen.png`)
-- [ ] Gameplay / tree view (`screenshots/gameplay.png`)
-- [ ] Win or loss summary (`screenshots/end-screen.png`)
-- [ ] AVL demo / rebalance (`screenshots/avl-demo.png`)
+### Gameplay / Tree View
+![Gameplay screen](screenshots/gameplay.png)
+
+### AVL Demo / Rebalance
+![AVL demo](screenshots/avl-demo.png)
+
+### End Screen (Win/Loss Summary)
+![End screen](screenshots/end-screen.png)
