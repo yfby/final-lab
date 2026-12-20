@@ -4,17 +4,16 @@ A fully playable, graphical, offline Python game where a Binary Search Tree (BST
 
 > Note: the original exam spec requested Tkinter and only `pytest` as a dev dependency. This version was switched to PySide6 at your request, so `PySide6` is now a runtime dependency in `pyproject.toml`.
 
-## Team Members and Roles (placeholders)
+## Team Members
 
-| Role | Name | Notes |
-|---|---|---|
-| Game Producer / Team Leader | [Name Here] | [Responsibilities / evidence] |
-| Lead Game Programmer | [Name Here] | [Responsibilities / evidence] |
-| Gameplay and Logic Programmer | [Name Here] | [Responsibilities / evidence] |
-| Game Designer and Writer | [Name Here] | [Responsibilities / evidence] |
-| QA Tester and Documentation Lead | [Name Here] | [Responsibilities / evidence] |
-
-> Update this table with real names and contributions before submission. Also complete `contributions.md`.
+| Name | Role |
+|---|---|
+| Harvey Kyle T. Ybañez | Game Producer / Team Leader |
+| Bryan Nino C. Behiga | Lead Game Programmer |
+| Gian L. Edralin | Gameplay and Logic Programmer |
+| Prince Heart C. Go | Game Designer and Writer |
+| Sam Kerby V. Bernales | QA Tester and Documentation Lead |
+| Kryz Adrian Banaag | QA Tester and Documentation Lead |
 
 ## Setup (uv)
 
