@@ -336,12 +336,12 @@ class LanternLinesWindow(QMainWindow):
         how_box = QGroupBox("How to use this screen (read this)")
         how_layout = QVBoxLayout(how_box)
         how = QLabel(
-            "1) Look at the <b>Locked lantern</b> above and the red node in the tree.\n"
-            "2) Choose a different lantern ID (type it or click a tree node).\n"
-            "3) <b>Search (free)</b> shows the BST path and uses no turn.\n"
-            "4) <b>Light lantern</b> uses a turn: it deletes that ID from the BST but keeps its square lit.\n"
+            "1) Look at the <b>Locked lantern</b> above (red node in the tree).\n"
+            "2) Click an <b>available lantern</b> (green node, or a button in the Available list).\n"
+            "3) <b>Search selected (free)</b> shows the BST path and uses no turn.\n"
+            "4) <b>Light selected</b> uses a turn: it deletes that ID from the BST but keeps its square lit.\n"
             "5) After move 1, lantern 47 (square 3) is inserted automatically.\n"
-            "6) <b>Lantern Key</b> can light the locked lantern once per game.\n"
+            "6) <b>Lantern Key</b> lights the locked lantern once per game (button enables only when usable).\n"
             "Goal: make 3 lit squares in a row/column/diagonal before 4 moves are used."
         )
         how.setWordWrap(True)
@@ -368,36 +368,47 @@ class LanternLinesWindow(QMainWindow):
         board_layout.addWidget(board_hint, 3, 0, 1, 3)
         left.addWidget(board_box)
 
-        controls_box = QGroupBox("Actions")
+        controls_box = QGroupBox("Actions (click only)")
         controls_layout = QVBoxLayout(controls_box)
-        entry_row = QHBoxLayout()
-        entry_row.addWidget(QLabel("Lantern ID:"))
-        self.id_entry = QLineEdit()
-        self.id_entry.setPlaceholderText("e.g. 25")
-        self.id_entry.returnPressed.connect(self.on_light)
-        entry_row.addWidget(self.id_entry)
-        controls_layout.addLayout(entry_row)
+
+        selected_row = QHBoxLayout()
+        selected_row.addWidget(QLabel("Selected lantern:"))
+        self.selected_label = QLabel("None")
+        self.selected_label.setFont(QFont("Arial", 11, QFont.Bold))
+        self.selected_label.setStyleSheet("color: #0b5394;")
+        selected_row.addWidget(self.selected_label)
+        selected_row.addStretch()
+        controls_layout.addLayout(selected_row)
+
+        hint = QLabel("Click a lantern node in the tree (or a button below) to select it. Only valid actions are enabled.")
+        hint.setWordWrap(True)
+        hint.setFont(QFont("Arial", 9))
+        controls_layout.addWidget(hint)
+
+        self.available_box = QGroupBox("Available lanterns (click to select)")
+        self.available_layout = QGridLayout(self.available_box)
+        controls_layout.addWidget(self.available_box)
 
         btn_row1 = QHBoxLayout()
-        light_btn = QPushButton("Light lantern (uses turn)")
-        light_btn.clicked.connect(self.on_light)
-        light_btn.setToolTip("Lights the lantern if it is available and not locked. Uses one turn.")
-        search_btn = QPushButton("Search (free)")
-        search_btn.clicked.connect(self.on_search)
-        search_btn.setToolTip("Shows the BST search path. Does not use a turn or change the game.")
-        btn_row1.addWidget(light_btn)
-        btn_row1.addWidget(search_btn)
+        self.light_btn = QPushButton("Light selected (uses turn)")
+        self.light_btn.clicked.connect(self.on_light)
+        self.light_btn.setToolTip("Lights the selected lantern. Enabled only when the selected lantern is available and not locked.")
+        self.search_btn = QPushButton("Search selected (free)")
+        self.search_btn.clicked.connect(self.on_search)
+        self.search_btn.setToolTip("Shows the BST search path for the selected lantern. Free action.")
+        btn_row1.addWidget(self.light_btn)
+        btn_row1.addWidget(self.search_btn)
         controls_layout.addLayout(btn_row1)
 
         btn_row2 = QHBoxLayout()
-        key_btn = QPushButton("Use Lantern Key (once)")
-        key_btn.clicked.connect(self.on_use_key)
-        key_btn.setToolTip("Uses your one-time key to light the currently locked lantern.")
-        replay_btn = QPushButton("Replay / Reset")
-        replay_btn.clicked.connect(self.on_replay)
-        replay_btn.setToolTip("Rebuilds the starting BST in the original order and resets all progress.")
-        btn_row2.addWidget(key_btn)
-        btn_row2.addWidget(replay_btn)
+        self.key_btn = QPushButton("Use Lantern Key (once)")
+        self.key_btn.clicked.connect(self.on_use_key)
+        self.key_btn.setToolTip("Uses your one-time key to light the currently locked lantern. Enabled only when available.")
+        self.replay_btn = QPushButton("Replay / Reset")
+        self.replay_btn.clicked.connect(self.on_replay)
+        self.replay_btn.setToolTip("Rebuilds the starting BST in the original order and resets all progress.")
+        btn_row2.addWidget(self.key_btn)
+        btn_row2.addWidget(self.replay_btn)
         controls_layout.addLayout(btn_row2)
         left.addWidget(controls_box)
 
@@ -526,6 +537,8 @@ class LanternLinesWindow(QMainWindow):
         self.action_label.setText(self.last_action_text)
         self.message_label.setText(state["message"])
 
+        # Sync selected lantern and clickable action controls.
+        self._sync_selection_and_actions(state)
         self.tree_view.draw_tree(self.game, self.highlight_path)
 
         if state["game_over"]:
@@ -537,34 +550,146 @@ class LanternLinesWindow(QMainWindow):
             return "(empty)"
         return ", ".join(str(v) for v in values)
 
+    def _sync_selection_and_actions(self, state):
+        """Update selection label, available-lantern buttons, and action enablement."""
+        locked = state["locked_key"]
+        available_keys = state["inorder"]  # keys currently in the BST
+        game_over = state["game_over"]
+
+        # Clear old available-lantern buttons.
+        while self.available_layout.count():
+            item = self.available_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        # Build clickable lantern buttons (only real actions are clickable).
+        for index, key in enumerate(available_keys):
+            node = self.game.tree.find_node(key)
+            square = node.data if node else "?"
+            is_locked = (locked is not None and key == locked)
+            btn = QPushButton(f"{key} (sq {square})")
+            btn.setFont(QFont("Arial", 9))
+            if is_locked:
+                btn.setToolTip("Locked (3rd in postorder). Cannot light unless you use Lantern Key.")
+                btn.setStyleSheet("background: #f4cccc; color: #666; border: 1px solid #cc0000;")
+                # Locked lanterns are not selectable as normal light targets.
+                btn.setEnabled(False)
+            else:
+                btn.setToolTip(f"Select lantern {key} (square {square}).")
+                btn.setStyleSheet("background: #d9ead3; border: 1px solid #6aa84f;")
+                btn.clicked.connect(lambda checked=False, k=key: self.select_lantern(k))
+            if self.selected_key == key:
+                # Highlight selected.
+                current = btn.styleSheet()
+                btn.setStyleSheet(current + "font-weight: bold; border: 2px solid #0b5394;")
+            self.available_layout.addWidget(btn, index // 3, index % 3)
+
+        if not available_keys:
+            none_lbl = QLabel("(no lanterns in tree)")
+            self.available_layout.addWidget(none_lbl, 0, 0)
+
+        # Keep selection valid.
+        if self.selected_key is not None and self.selected_key not in available_keys:
+            self.selected_key = None
+
+        # Selection label.
+        if self.selected_key is None:
+            self.selected_label.setText("None (click a lantern)")
+        else:
+            node = self.game.tree.find_node(self.selected_key)
+            sq = node.data if node else "?"
+            self.selected_label.setText(f"ID {self.selected_key} (square {sq})")
+
+        # Enable/disable action buttons based on valid actions.
+        can_light = (
+            (not game_over)
+            and self.selected_key is not None
+            and self.selected_key in available_keys
+            and not (locked is not None and self.selected_key == locked)
+        )
+        can_search = self.selected_key is not None and self.selected_key in available_keys
+        can_use_key = (not game_over) and state["key_available"] and (locked is not None) and (locked in available_keys)
+
+        self.light_btn.setEnabled(can_light)
+        self.search_btn.setEnabled(can_search)
+        self.key_btn.setEnabled(can_use_key)
+        self.replay_btn.setEnabled(True)
+
+        # Make key button text explicit about target.
+        if can_use_key:
+            self.key_btn.setText(f"Use Lantern Key on locked {locked} (once)")
+        elif state["key_available"]:
+            self.key_btn.setText("Use Lantern Key (once)")
+        else:
+            self.key_btn.setText("Lantern Key used")
+
     # ------------------------------------------------------------------
     # Actions
     # ------------------------------------------------------------------
 
     def on_node_clicked(self, node):
-        """Handle a click on a tree node by selecting its ID."""
-        self.selected_key = node.key
-        self.id_entry.setText(str(node.key))
-        self.message_label.setText(
-            f"Selected lantern {node.key} (square {node.data}). "
-            f"You can now click 'Light lantern' or 'Search (free)'."
-        )
-
-    def on_light(self):
-        """Handle the Light lantern button."""
+        """Handle a click on a tree node by selecting it (or showing why it is locked)."""
         if self.game is None:
             return
-        raw = self.id_entry.text()
-        result = self.game.light_lantern(raw)
+        state = self.game.get_state()
+        locked = state["locked_key"]
+        if locked is not None and node.key == locked:
+            # Locked node is not a normal selectable target; guide the player to the key.
+            self.selected_key = None
+            if state["key_available"] and not state["game_over"]:
+                self.message_label.setText(
+                    f"Lantern {node.key} is LOCKED (3rd in postorder). Use the 'Lantern Key' button to light it once."
+                )
+            else:
+                self.message_label.setText(
+                    f"Lantern {node.key} is LOCKED (3rd in postorder). It cannot be lit now."
+                )
+            # Still show search path for clarity.
+            result = self.game.search_lantern(node.key)
+            self.highlight_path = result.get("path", [])
+            self.last_action_text = (
+                f"Locked node clicked (info only, no turn used)\n"
+                f"ID: {node.key} (square {node.data})\n"
+                f"Search path: {result.get('path', [])}\n"
+                f"Status: LOCKED (3rd in postorder)."
+            )
+            self.refresh_ui()
+            return
+
+        self.selected_key = node.key
+        self.message_label.setText(
+            f"Selected lantern {node.key} (square {node.data}). Use 'Light selected' or 'Search selected'."
+        )
+        self.refresh_ui()
+
+    def select_lantern(self, key):
+        """Select a lantern by key (used by clickable lantern buttons)."""
+        self.selected_key = key
+        if self.game is not None:
+            node = self.game.tree.find_node(key)
+            if node is not None:
+                self.message_label.setText(
+                    f"Selected lantern {key} (square {node.data}). Use 'Light selected' or 'Search selected'."
+                )
+        self.refresh_ui()
+
+    def on_light(self):
+        """Handle the Light selected button."""
+        if self.game is None or self.selected_key is None:
+            return
+        result = self.game.light_lantern(self.selected_key)
         self._apply_action_result(result)
+        # Clear selection if the lantern was removed.
+        if result.get("ok") and self.game.tree.find_node(self.selected_key) is None:
+            self.selected_key = None
         self.refresh_ui()
 
     def on_search(self):
-        """Handle the Search button (free action)."""
-        if self.game is None:
+        """Handle the Search selected button (free action)."""
+        if self.game is None or self.selected_key is None:
             return
-        raw = self.id_entry.text()
-        result = self.game.search_lantern(raw)
+        result = self.game.search_lantern(self.selected_key)
         self.highlight_path = result.get("path", [])
         if result.get("ok"):
             found_text = "FOUND" if result.get("found") else "NOT FOUND (ended at an empty link)"
@@ -582,10 +707,11 @@ class LanternLinesWindow(QMainWindow):
         """Handle the Lantern Key button."""
         if self.game is None:
             return
-        raw = self.id_entry.text().strip()
-        target = raw if raw else None
-        result = self.game.use_lantern_key(target)
+        # Always target the currently locked lantern (only valid key action).
+        result = self.game.use_lantern_key(None)
         self._apply_action_result(result)
+        if result.get("ok"):
+            self.selected_key = None
         self.refresh_ui()
 
     def on_replay(self):

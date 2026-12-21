@@ -53,13 +53,13 @@ uv run pytest
 ## Controls
 
 - **Start screen**: enter a non-blank player name, then click **Start Game**.
-- **Light lantern**: type a lantern ID and click **Light lantern** (uses a turn).
-- **Search (free)**: type a lantern ID and click **Search (free)** to show the BST search path. This does **not** use a turn or score.
-- **Click a tree node**: selects that lantern ID in the input box.
-- **Use Lantern Key**: uses the one-time power-up to light the currently locked lantern.
+- **Click a lantern node / available lantern button**: selects that lantern (no typing IDs).
+- **Light selected (uses turn)**: lights the selected available lantern. Only enabled for valid, non-locked lanterns.
+- **Search selected (free)**: shows the BST search path for the selected lantern. This does **not** use a turn or score.
+- **Use Lantern Key (once)**: uses the one-time power-up to light the currently locked lantern. Enabled only when the key is available and a locked lantern exists.
 - **Rebalance (AVL)**: rebalances the current BST and shows before/after, rotation(s), and that inorder is unchanged.
 - **AVL demo**: loads the page-4 demo scenario (insert 47, delete 25, delete 30) so you can rebalance it.
-- **Replay**: resets the game to the starting tree and clears all progress.
+- **Replay / Reset**: resets the game to the starting tree and clears all progress.
 
 ## Game Rules (Win/Loss)
 
